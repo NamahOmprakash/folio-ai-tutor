@@ -1,6 +1,6 @@
 # Folio AI Tutor
 
-[Watch the narrated walkthrough (2 min 56 s)](Folio-demo.mp4)
+[Watch the demo (2 min 52 s, no audio)](https://raw.githubusercontent.com/NamahOmprakash/folio-ai-tutor/main/Folio-demo.mp4) · [View on GitHub](Folio-demo.mp4)
 
 Upload a chapter PDF and chat with it. Each answer is written only from the chapter, shows at most one matching
 diagram, and highlights the passage it came from on the real page. Everything runs locally with free models.
