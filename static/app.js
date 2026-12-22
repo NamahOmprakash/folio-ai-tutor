@@ -38,19 +38,19 @@ function status(text, bad = false) {
 }
 
 async function showStart(message = '') {
-  $('shelf').close(); running?.abort();
+  running?.abort();
   topic = null; save.set('last', null);
   $('desk').hidden = true; $('start').hidden = false;
-  document.title = 'AI Tutor';
+  document.title = 'My chapters · Folio';
   status(message, !!message);
   try {
     const list = await getJSON('/topics');
     $('saved').hidden = !list.length;
     $('try').hidden = !(await fetch('/sample.pdf', { method: 'HEAD' })).ok;
     $('library').replaceChildren(...list.map(t => el('li', {},
-      el('button', { className: 'open', type: 'button', textContent: title(t), onclick: () => openTopic(t) }),
-      el('span', { textContent: `${t.pages} pages` }),
-      el('button', { className: 'link', type: 'button', textContent: 'Delete', 'aria-label': `Delete ${title(t)}`,
+      el('button', { className: 'open', type: 'button', textContent: t.name, onclick: () => openTopic(t) }),
+      el('span', { textContent: `${t.pages} ${t.pages === 1 ? "page" : "pages"}` }),
+      el('button', { className: 'delete', type: 'button', title: 'Delete chapter', 'aria-label': `Delete ${title(t)}`,
         onclick: () => remove(t) }))));
   } catch (e) { status(e.message, true); }
 }
@@ -64,7 +64,8 @@ async function remove(t) {
 
 async function upload(file) {
   if (!file || $('drop').classList.contains('busy')) return;
-  $('drop').classList.add('busy'); $('sample').disabled = true;
+  $('drop').classList.add('busy');
+  $('saved').inert = $('file').disabled = $('sample').disabled = true;
   status(`Reading ${file.name}. This can take up to a minute.`);
   const data = new FormData();
   data.append('file', file);
@@ -72,7 +73,9 @@ async function upload(file) {
     const t = await (await request('/upload', { method: 'POST', body: data })).json();
     status(''); openTopic(t);
   } catch (e) { status(e.message, true); }
-  $('drop').classList.remove('busy'); $('sample').disabled = false; $('file').value = '';
+  $('drop').classList.remove('busy');
+  $('saved').inert = $('file').disabled = $('sample').disabled = false;
+  $('file').value = '';
 }
 
 $('file').onchange = e => upload(e.target.files[0]);
@@ -88,13 +91,12 @@ $('home').onclick = () => showStart();
 /* ---------- Chapter ---------- */
 
 async function openTopic(t) {
-  $('shelf').close();
   $('stats').textContent = t.pages + ' pages · ' + t.chunks + ' chunks';
   $('q').value = '';
   topic = t; save.set('last', t.topicId);
   turns = save.get('chat-' + t.topicId) || [];
   $('start').hidden = true; $('desk').hidden = false;
-  $('name').textContent = title(t); document.title = `${title(t)}, AI Tutor`;
+  $('name').textContent = title(t); document.title = `${title(t)} · Folio`;
   setView('chat'); selectTab('pages');
 
   $('pages').replaceChildren(...Array.from({ length: t.textOnly ? 0 : t.pages }, (_, i) =>
@@ -194,7 +196,7 @@ function drawLog() {
       .map(s => `Explain ${s.title.replace(/^[\d.]+\s*/, '').toLowerCase()}`);
     if (!ideas.length) ideas.push(...topic.practice.slice(0, 4).map(p => p.text));
     $('log').append(el('div', { className: 'turn welcome' },
-      el('h2', { textContent: 'What would you like to understand?' }),
+      el('h2', { textContent: 'Ask about this chapter' }),
       ideas.length ? el('ul', {}, ...ideas.map(q => el('li', {}, el('button', { type: 'button', textContent: q, onclick: () => ask(q) })))) : el("p", {textContent:"Type a question below to search this chapter."})));
   }
   turns.forEach((t, i) => $('log').append(drawTurn(t, i === turns.length - 1)));
