@@ -153,3 +153,9 @@ dialog form button,#stats {color:var(--soft); font-size:14px}
   #stats {display:none}
   .welcome {margin-top:3vh}
 }
+.excerpt {margin:17px 0 0; font-size:14px; color:var(--soft)}
+.excerpt summary {cursor:pointer; font-weight:500}
+.excerpt blockquote {margin:10px 0; padding:0 14px; border-left:3px solid var(--rule); color:var(--ink); white-space:pre-wrap}
+.turn figcaption {max-width:55ch; font-size:14px}
+.turn figure button {max-width:100%}
+.turn figure img {max-height:265px}

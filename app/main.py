@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from . import chunker, extract, images, llm, rag, store
+from . import chunker, evidence, extract, images, llm, rag, store
 from . import config as C
 
 log = logging.getLogger("uvicorn.error")
@@ -101,9 +101,21 @@ def upload(file: UploadFile = File(...)):
     chunks = chunker.chunk_blocks(blocks)
     if not any(c["kind"] == "text" for c in chunks):
         raise HTTPException(422, "No usable text found in this PDF.")
-    vectors = llm.embed_documents([f"{c['section']}: {c['text']}" for c in chunks])
-    topic_images = images.for_topic(vectors)
-    topic_id = uuid.uuid4().hex[:12]
+    # Text-only releases saved neither the PDF nor a file digest. Require an
+    # exact match of every indexed passage before reusing an ID and its chats.
+    previous = None
+    for old in store.all_meta():
+        if legacy(old) and (old["name"], old["pages"]) == (name, page_count):
+            candidate = store.load(old["topicId"])
+            if [c["text"] for c in candidate["chunks"]] == [c["text"] for c in chunks]:
+                previous = candidate
+                break
+    if previous:
+        topic_id, topic_images = old["topicId"], previous["images"]
+    else:
+        vectors = llm.embed_documents([f"{c['section']}: {c['text']}" for c in chunks])
+        topic_images = images.for_topic(vectors)
+        topic_id = uuid.uuid4().hex[:12]
     meta = {
         "name": name, "pages": page_count, "chunks": len(chunks), "images": len(topic_images),
         "pageRatio": page_ratio(data),
@@ -112,7 +124,10 @@ def upload(file: UploadFile = File(...)):
         "practice": extract.practice_questions(blocks),
         "created": time.time(), "sha256": digest, "embed_model": C.EMBED_MODEL, "version": INDEX_VERSION,
     }
-    store.save(topic_id, meta, chunks, vectors, topic_images, data)
+    if previous:
+        store.restore_pdf(topic_id, meta, chunks, data)
+    else:
+        store.save(topic_id, meta, chunks, vectors, topic_images, data)
     return {"topicId": topic_id, **meta}
 
 
@@ -131,13 +146,19 @@ class ChatIn(BaseModel):
 
 def finish_chat(body: ChatIn, topic: dict, result: dict) -> dict:
     """Attach the image and shape the response."""
-    image = None
+    image, passages = None, []
     if result["grounded"]:
         query = rag.standalone(body.question, body.previousQuestion)
-        image = images.pick(query, result["answer"], topic["images"])
+        if not legacy(topic["meta"]):
+            passages, image = evidence.find(body.topicId, result["sources"], query, result["answer"])
+            direct = evidence.definition(body.question, passages, image) if query == body.question else None
+            if direct:
+                result = {**result, "answer": direct}
+        if not image:
+            image = images.pick(query, result["answer"], topic["images"])
     log.info("chat top=%.3f grounded=%s image=%s", result["top_score"], result["grounded"], image and image["id"])
     return {"answer": result["answer"], "grounded": result["grounded"], "image": image,
-            "sources": result["sources"], "topScore": round(result["top_score"], 3),
+            "sources": result["sources"], "passages": passages, "topScore": round(result["top_score"], 3),
             "debug": {"top_score": round(result["top_score"], 3), "llm_called": result["llm_called"]}}
 
 
@@ -157,8 +178,12 @@ def chat_stream(body: ChatIn):
     def lines():
         try:
             for part in rag.answer_stream(body.question, topic["chunks"], topic["vectors"], body.previousQuestion):
-                out = {"text": part} if isinstance(part, str) else {"done": finish_chat(body, topic, part)}
-                yield json.dumps(out) + "\n"
+                if isinstance(part, str):
+                    continue  # wait for the final source check
+                final = finish_chat(body, topic, part)
+                if final["grounded"]:
+                    yield json.dumps({"text": final["answer"]}) + "\n"
+                yield json.dumps({"done": final}) + "\n"
         except llm.ModelError as e:
             yield json.dumps({"error": str(e)}) + "\n"
     return StreamingResponse(lines(), media_type="application/x-ndjson")
@@ -205,3 +230,30 @@ def page_image(topicId: str, number: int):
 @app.get("/topics/{topicId}/passages")
 def passages(topicId: str):
     return get_topic(topicId)["chunks"]
+
+@app.get("/topics/{topicId}/figures/{page}/{index}")
+def figure(topicId: str, page: int, index: int):
+    meta = get_topic(topicId)["meta"]
+    if legacy(meta) or not 1 <= page <= meta["pages"]:
+        raise HTTPException(404, "No such page.")
+    png = evidence.render(topicId, page, index)
+    if not png:
+        raise HTTPException(404, "No such figure.")
+    return Response(png, media_type="image/png")
+
+
+class SavedAnswer(ChatIn):
+    chunks: list[str] = Field(max_length=8)
+    answer: str = Field(max_length=8000)
+
+
+@app.post("/evidence")
+def saved_evidence(body: SavedAnswer):
+    """Attach book evidence to a previously saved chat without regenerating it."""
+    topic = get_topic(body.topicId)
+    if legacy(topic["meta"]):
+        return {"passages": [], "image": None}
+    sources = [{"chunk": c["id"], "section": c["section"], "pages": c["pages"], "boxes": c["boxes"]}
+               for c in topic["chunks"] if c["id"] in body.chunks]
+    passages, image = evidence.find(body.topicId, sources, body.question, body.answer)
+    return {"passages": passages, "image": image}

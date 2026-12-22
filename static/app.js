@@ -117,8 +117,12 @@ async function openTopic(t) {
   $('tab-practice').hidden = !t.practice.length;
   drawPractice();
   drawLog();
-  if (wide.matches) $('q').focus();
+  if (wide.matches) {
+    $('q').focus();
+    if (turns.at(-1)?.a.passages?.length) $('log').lastChild.querySelector('.source')?.click();
+  }
 
+  if (!t.textOnly) refreshEvidence(t, turns);
   const images = await getJSON(`/images/${t.topicId}`).catch(() => []);
   if (topic !== t) return;
   $('tab-diagrams').hidden = !images.length;
@@ -126,6 +130,30 @@ async function openTopic(t) {
     el('button', { type: 'button', onclick: () => enlarge(im), 'aria-label': `Enlarge ${im.title}` }, el('img', { src: im.url, alt: '' })),
     el('div', {}, el('h2', { textContent: im.title }), el('p', { textContent: im.description }),
       el('button', { className: 'link', type: 'button', textContent: 'Ask about this', onclick: () => ask(`Explain ${im.title.toLowerCase()}`) })))));
+}
+
+async function refreshEvidence(book, history) {
+  // Older conversations only have chunk IDs. Fetch source passages locally.
+  for (const turn of [...history].reverse()) {
+    const a = turn.a;
+    if (!a.grounded || a.passages || !a.sources.length) continue;
+    try {
+      const result = await (await request('/evidence', {method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({topicId:book.topicId, question:turn.q, answer:a.answer,
+          chunks:a.sources.map(s => s.chunk)})})).json();
+      if (topic !== book || turns !== history) return;
+      a.passages = result.passages;
+      if (result.image) a.image = result.image;
+      store();
+      if (!running) {
+        const row = $('log').children[history.indexOf(turn)];
+        const last = turn === history.at(-1);
+        row?.replaceWith(drawTurn(turn, last));
+        if (last && wide.matches) $('log').lastChild.querySelector('.source')?.click();
+      }
+    } catch { return; } // The saved answer remains readable offline.
+  }
 }
 
 function drawPractice() {
@@ -153,8 +181,13 @@ document.querySelectorAll('.switch button').forEach(b => b.onclick = () => setVi
 
 function goTo(target, offset = 0) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const image = target.closest('.page')?.querySelector('img');
+  if (image) {
+    image.fetchPriority = 'high';
+    image.loading = 'eager';
+  }
   const top = target.getBoundingClientRect().top - $('pages').getBoundingClientRect().top + $('pages').scrollTop;
-  $('pages').scrollTo({ top: top - offset, behavior: calm ? 'auto' : 'smooth' });
+  $('pages').scrollTo({ top: top - offset, behavior: calm || Math.abs(top - $('pages').scrollTop) > $('pages').clientHeight ? 'instant' : 'smooth' });
 }
 $('sections').onchange = e => { if (e.target.value) { selectTab('pages'); goTo($('page-' + e.target.value)); } e.target.value = ''; };
 
@@ -175,6 +208,10 @@ function highlight(source, button) {
       `left:${x0 * 100 - .6}%;top:${y0 * 100 - .3}%;width:${(x1 - x0) * 100 + 1.2}%;height:${(y1 - y0) * 100 + .6}%` });
     $('page-' + page).append(mark);
     first ??= mark;
+  }
+  if (!first && source.chunk) {
+    const page = $('page-' + source.pages[0]);
+    if (page) goTo(page);
   }
   if (first) goTo(first, 90);
 }
@@ -209,12 +246,19 @@ function drawTurn(t, last) {
   if (a.image) node.append(el('figure', {},
     el('button', { type: 'button', 'aria-label': `Enlarge ${a.image.title}`, onclick: () => enlarge(a.image) },
       el('img', { src: a.image.url, alt: a.image.description, onload: last ? keepDown : null })),
-    el('figcaption', { textContent: a.image.title })));
+    el('figcaption', { textContent: a.image.page ? a.image.title + ' · ' + a.image.description : a.image.title })));
+  if (a.passages?.length) {
+    const passage = a.passages[0];
+    const details = el('details', {className:'excerpt'},
+      el('summary', {textContent:'From the book · Page ' + passage.pages[0]}),
+      el('blockquote', {textContent:passage.text}));
+    node.append(details);
+  }
   if (a.sources.length) {
     const groups = new Map();  // passages from the same page and section share one button
-    for (const s of a.sources) {
+    for (const s of (a.passages?.length ? a.passages : a.sources)) {
       const label = `Page ${s.pages.join(' and ')}, ${s.section.replace(/^[\d.]+\s*/, '')}`;
-      groups.set(label, { label, chunk:s.chunk, boxes: [...(groups.get(label)?.boxes ?? []), ...s.boxes] });
+      groups.set(label, { label, chunk:s.chunk, pages:s.pages, boxes: [...(groups.get(label)?.boxes ?? []), ...s.boxes] });
     }
     node.append(el('div', { className: 'sources' }, ...[...groups.values()].map(s => {
       const b = el('button', { className: 'source', type: 'button', 'aria-pressed': 'false',

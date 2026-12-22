@@ -61,3 +61,14 @@ def all_meta() -> list[dict]:
 def delete(topic_id: str) -> None:
     shutil.rmtree(_dir(topic_id))
     _read.cache_clear()
+
+
+def restore_pdf(topic_id: str, meta: dict, chunks: list, pdf: bytes) -> None:
+    """Upgrade a matching text-only index in place. Publish metadata last."""
+    folder = _dir(topic_id)
+    for name, contents in (("chapter.pdf", pdf), ("chunks.json", json.dumps(chunks).encode()),
+                           ("meta.json", json.dumps(meta).encode())):
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False) as f:
+            f.write(contents)
+        os.replace(f.name, folder / name)
+    _read.cache_clear()
