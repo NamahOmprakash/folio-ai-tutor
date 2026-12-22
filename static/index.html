@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Tutor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2326357a'/%3E%3Cpath d='M7 10h18M7 22h12' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M7 16h18' stroke='%23ffdf3d' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css?v=3">
+</head>
+<body>
+
+<div id="start" class="start" hidden>
+  <div class="start-inner">
+    <h1>Ask your chapter a question</h1>
+    <p class="lead">Upload a chapter as a PDF. The tutor answers only from its pages, and highlights where each answer came from.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="application/pdf,.pdf">
+      <span class="drop-main">Choose a PDF</span>
+      <span>or drop it here, up to 20 MB</span>
+    </label>
+    <p id="status" class="status" role="status"></p>
+    <p id="try"><button class="link" id="sample" type="button">Use the sample chapter on sound</button></p>
+    <section id="saved" hidden>
+      <h2>Your chapters</h2>
+      <ul id="library"></ul>
+    </section>
+  </div>
+</div>
+
+<div id="desk" class="desk" hidden>
+  <header class="top">
+    <button class="brand" id="home" type="button">All chapters</button>
+    <h1 id="name"></h1>
+    <div class="switch" role="group" aria-label="View">
+      <button type="button" data-view="chat" aria-pressed="true">Chat</button>
+      <button type="button" data-view="book" aria-pressed="false">Chapter</button>
+    </div>
+  </header>
+
+  <section class="book" aria-label="Chapter">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-pages" aria-controls="pages" aria-selected="true">Pages</button>
+      <button role="tab" id="tab-diagrams" aria-controls="diagrams" aria-selected="false">Diagrams</button>
+      <button role="tab" id="tab-practice" aria-controls="practice" aria-selected="false">Practice</button>
+      <select id="sections" aria-label="Go to section"></select>
+    </div>
+    <div class="panel" id="pages" role="tabpanel" aria-labelledby="tab-pages" tabindex="0"></div>
+    <div class="panel" id="diagrams" role="tabpanel" aria-labelledby="tab-diagrams" hidden></div>
+    <div class="panel" id="practice" role="tabpanel" aria-labelledby="tab-practice" hidden></div>
+  </section>
+
+  <section class="chat" aria-label="Chat">
+    <div class="scroll" id="scroll"><div id="log"></div></div>
+    <form id="form">
+      <textarea id="q" rows="1" maxlength="500" aria-label="Your question" placeholder="Ask about this chapter"></textarea>
+      <button class="primary" id="send">Ask</button>
+    </form>
+  </section>
+</div>
+
+<dialog id="viewer"><img alt=""><p></p><button type="button" class="plain">Close</button></dialog>
+<script src="/static/app.js?v=3"></script>
+</body>
+</html>

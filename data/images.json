@@ -1,0 +1,44 @@
+[
+  {
+    "id": "img_001",
+    "filename": "SchoolBellVibration.png",
+    "title": "School Bell Vibration",
+    "keywords": ["bell", "school bell", "hammer", "gong"],
+    "description": "A brass school bell struck by a hammer. The metal of the bell vibrates and sound waves spread out from it in circles."
+  },
+  {
+    "id": "img_002",
+    "filename": "VibrationOfRubberBand.png",
+    "title": "Stretched Rubber Band",
+    "keywords": ["rubber band", "pluck", "plucking", "plucked", "stretched"],
+    "description": "A hand plucks a stretched rubber band. The band moves back and forth, and this vibration produces sound."
+  },
+  {
+    "id": "img_003",
+    "filename": "VocalCordsDiagram.png",
+    "title": "Vocal Cords",
+    "keywords": ["vocal cord", "voice", "human voice", "speak", "throat", "larynx"],
+    "description": "How the human voice is produced: air from the lungs passes between the vocal cords in the throat and makes them vibrate."
+  },
+  {
+    "id": "img_004",
+    "filename": "MusicalInstrumentsVibrationChart.png",
+    "title": "Musical Instruments: What Vibrates",
+    "keywords": ["musical instrument", "instrument", "sitar", "flute", "drum", "guitar", "string", "membrane"],
+    "description": "Which part vibrates in three musical instruments: the strings of a sitar, the air inside a flute and the membrane of a drum."
+  },
+  {
+    "id": "img_005",
+    "filename": "CompressionAndRefraction.png",
+    "title": "Compressions and Rarefactions",
+    "keywords": ["compression", "rarefaction", "tuning fork", "longitudinal"],
+    "description": "A vibrating tuning fork sends a sound wave through air as alternating compressions (C) and rarefactions (R), with an arrow showing the direction of wave propagation."
+  },
+  {
+    "id": "img_006",
+    "filename": "ReflectionOfSound.png",
+    "title": "Reflection of Sound",
+    "keywords": ["reflection", "reflected", "reflect", "bounce", "echo", "angle of incidence", "angle of reflection"],
+    "description": "Activity showing the reflection of sound: sound from a stopwatch travels down one tube, bounces off a hard surface and is heard through a second tube. The angle of incidence i equals the angle of reflection r."
+  }
+]
