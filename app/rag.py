@@ -96,7 +96,12 @@ def _prepare(question: str, chunks: list, vectors: np.ndarray, previous: str | N
     hits = retrieve(query, chunks, vectors)
     top = max((s for _, s in hits), default=0.0)
     result = {"answer": REFUSAL, "grounded": False, "top_score": top, "sources": [], "llm_called": False}
-    if top < C.MIN_SIM:
+    evidence = " ".join(chunks[i]["text"] for i, _ in hits)
+    # A definition needs the named subject. Attribution needs evidence of authorship.
+    named = re.search(r"\b(?!What|How|Who|Where|When|Why|It|That|There)([A-Z][a-z]+)['’]s\b", query)
+    attribution = re.search(r"\bwho (invent|discover|develop)ed\b", query, re.I)
+    if (top < C.MIN_SIM or (named and named[1].lower() not in evidence.lower())
+            or (attribution and not re.search(r"\b" + attribution[1] + r"\w*", evidence, re.I))):
         return None, result  # don't give the model a chance to guess
     asked = question if query == question else f"{question} (follow-up to: {previous})"
     result["llm_called"] = True
@@ -110,7 +115,17 @@ def _finish(text: str, result: dict) -> dict:
     text = text.strip()
     if not text or is_refusal(text) or leaks_prompt(text):
         return {**result, "answer": REFUSAL, "grounded": False, "sources": []}
-    return {**result, "answer": text, "grounded": True}
+    # Remove repetitions and sentences with little vocabulary support.
+    evidence = {w for source in result["sources"] for w in _terms(source["text"])}
+    kept = []
+    for sentence in dict.fromkeys(re.split(r"(?<=[.!?])\s+", text)):
+        terms = set(_terms(sentence))
+        if terms and len(terms & evidence) < .45 * len(terms):
+            continue
+        kept.append(sentence)
+    if not kept:
+        return {**result, "answer": REFUSAL, "grounded": False, "sources": []}
+    return {**result, "answer": " ".join(kept), "grounded": True}
 
 
 def answer(question: str, chunks: list, vectors: np.ndarray, previous: str | None = None) -> dict:
@@ -124,13 +139,12 @@ def answer_stream(question: str, chunks: list, vectors: np.ndarray, previous: st
     if not prompt:
         yield result
         return
-    text, sent = "", 0
+    text = ""
     for piece in llm.chat_stream(SYSTEM, prompt):
         text += piece
         if leaks_prompt(text):
             break
-        # Hold back the opening until it can no longer turn into the refusal sentence.
-        if not REFUSAL.lower().startswith(text.strip().lower().replace("\u2019", "'")[:len(REFUSAL)]):
-            yield text[sent:]
-            sent = len(text)
-    yield _finish(text, result)
+    final = _finish(text, result)
+    if final["grounded"]:
+        yield final["answer"]
+    yield final

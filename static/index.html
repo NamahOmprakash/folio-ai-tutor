@@ -4,34 +4,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Tutor</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2326357a'/%3E%3Cpath d='M7 10h18M7 22h12' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M7 16h18' stroke='%23ffdf3d' stroke-width='5'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/static/style.css?v=3">
+<link rel="icon" href="/static/folio.svg">
+<link rel="stylesheet" href="/static/style.css?v=5">
 </head>
 <body>
 
-<div id="start" class="start" hidden>
-  <div class="start-inner">
-    <h1>Ask your chapter a question</h1>
-    <p class="lead">Upload a chapter as a PDF. The tutor answers only from its pages, and highlights where each answer came from.</p>
-    <label class="drop" id="drop">
-      <input type="file" id="file" accept="application/pdf,.pdf">
-      <span class="drop-main">Choose a PDF</span>
-      <span>or drop it here, up to 20 MB</span>
-    </label>
-    <p id="status" class="status" role="status"></p>
-    <p id="try"><button class="link" id="sample" type="button">Use the sample chapter on sound</button></p>
-    <section id="saved" hidden>
-      <h2>Your chapters</h2>
-      <ul id="library"></ul>
-    </section>
+<div id="start" hidden>
+<header class="nav">
+  <div class="logo"><svg viewBox="0 0 40 40" width="38" height="38" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M3 10q9-2 17 5 8-7 17-5v22q-9-2-17 4-8-6-17-4Z" fill="#bfe8d6"/><path d="M20 15v21M8 16l7 2m-7 4 7 2m10-6 7-2m-7 8 7-2"/><path d="M20 1v7m-9-5 4 6m14-6-4 6"/></svg>Folio<span>AI Tutor</span></div>
+  <button id="help" onclick="document.querySelector('#guide').showModal()"><b>?</b> How it works</button>
+  <button id="saved" hidden onclick="document.querySelector('#shelf').showModal()"><svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="2"><path d="M2 2v16M6 2v16m4-16v16m3-15 5 14"/></svg>My chapters</button>
+</header>
+<main>
+  <img class="mascot" src="/static/folio.svg" alt="">
+  <h1>Chat with your <em>PDF</em></h1>
+  <p class="lead">Upload a chapter and get clear answers with diagrams<br class="desktop"> and page references from your text.</p>
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="application/pdf,.pdf">
+    <svg width="52" height="52" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 34h-3a9 9 0 0 1-1-18 13 13 0 0 1 25-1 10 10 0 0 1 0 19h-3" fill="#d9efe5"/><path d="M24 40V20m-7 7 7-7 7 7"/></svg>
+    <strong>Drop your PDF here</strong>
+    <span>PDF files up to 20 MB</span>
+    <span class="primary">Choose PDF <span aria-hidden="true">↑</span></span>
+  </label>
+  <p id="status" class="status" role="status"></p>
+  <div id="try" hidden>
+    <div class="divide">or try a sample</div>
+    <button id="sample">
+      <svg width="44" height="44" viewBox="0 0 44 44" stroke="#80491c" stroke-width="2.4" stroke-linecap="round"><path d="M9 20v4m5-9v14m5-19v24m6-19v14m5-12v10m5-7v4"/></svg>
+      <span><strong>Sound</strong><small>Science · Chapter 11 · 14 pages</small></span>
+      <span aria-hidden="true">→</span>
+    </button>
   </div>
+</main>
+<dialog id="shelf"><form method="dialog"><h2>My chapters</h2><button>Close</button></form><ul id="library"></ul></dialog>
+<dialog id="guide"><form method="dialog"><h2>How it works</h2><button>Close</button></form>
+<p><strong>1. Choose a chapter.</strong> Upload a PDF with selectable text or open the Sound sample. Folio divides the text into searchable passages.</p>
+<p><strong>2. Ask a question.</strong> The tutor searches your chapter and uses the closest passages to answer. Sound questions can include a matching diagram.</p>
+<p><strong>3. Check the source.</strong> Select a page reference to see the passage. Open Practice to try questions found in the chapter.</p>
+<p>Uploads are stored on this server. Chat history stays in this browser.</p></dialog>
 </div>
-
 <div id="desk" class="desk" hidden>
   <header class="top">
-    <button class="brand" id="home" type="button">All chapters</button>
+    <button class="brand" id="home" type="button">← Home</button>
     <h1 id="name"></h1>
-    <div class="switch" role="group" aria-label="View">
+    <small id="stats"></small><div class="switch" role="group" aria-label="View">
       <button type="button" data-view="chat" aria-pressed="true">Chat</button>
       <button type="button" data-view="book" aria-pressed="false">Chapter</button>
     </div>
@@ -59,6 +75,6 @@
 </div>
 
 <dialog id="viewer"><img alt=""><p></p><button type="button" class="plain">Close</button></dialog>
-<script src="/static/app.js?v=3"></script>
+<script src="/static/app.js?v=5"></script>
 </body>
 </html>

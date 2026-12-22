@@ -38,6 +38,16 @@ def is_current(meta: dict) -> bool:
     return meta.get("version") == INDEX_VERSION and meta["embed_model"] == C.EMBED_MODEL
 
 
+def legacy(meta: dict) -> bool:
+    return "version" not in meta and meta.get("embed_model") == C.EMBED_MODEL
+
+
+def summary(meta: dict) -> dict:
+    if legacy(meta):
+        return {**meta, "sections": [], "practice": [], "textOnly": True}
+    return meta
+
+
 def get_topic(topic_id: str) -> dict:
     try:
         topic = store.load(topic_id)
@@ -45,7 +55,7 @@ def get_topic(topic_id: str) -> dict:
         raise HTTPException(400, "Invalid topicId")
     if topic is None:
         raise HTTPException(404, "Chapter not found. Please upload the PDF again.")
-    if not is_current(topic["meta"]):
+    if not (is_current(topic["meta"]) or legacy(topic["meta"])):
         raise HTTPException(409, "This chapter was saved by an older version. Please upload it again.")
     return topic
 
@@ -127,7 +137,8 @@ def finish_chat(body: ChatIn, topic: dict, result: dict) -> dict:
         image = images.pick(query, result["answer"], topic["images"])
     log.info("chat top=%.3f grounded=%s image=%s", result["top_score"], result["grounded"], image and image["id"])
     return {"answer": result["answer"], "grounded": result["grounded"], "image": image,
-            "sources": result["sources"], "topScore": round(result["top_score"], 3)}
+            "sources": result["sources"], "topScore": round(result["top_score"], 3),
+            "debug": {"top_score": round(result["top_score"], 3), "llm_called": result["llm_called"]}}
 
 
 @app.post("/chat")
@@ -163,13 +174,13 @@ def topic_images(topicId: str):
 @app.get("/topics")
 def topics():
     """All saved chapters, newest first."""
-    return [m for m in store.all_meta() if is_current(m)]
+    return [summary(m) for m in store.all_meta() if is_current(m) or legacy(m)]
 
 
 @app.get("/topics/{topicId}")
 def topic_info(topicId: str):
     """One saved chapter; lets the page reopen it after a refresh."""
-    return {"topicId": topicId, **get_topic(topicId)["meta"]}
+    return {"topicId": topicId, **summary(get_topic(topicId)["meta"])}
 
 
 @app.delete("/topics/{topicId}", status_code=204)
@@ -184,6 +195,13 @@ def page_image(topicId: str, number: int):
     topic = get_topic(topicId)
     if not 1 <= number <= topic["meta"]["pages"]:
         raise HTTPException(404, "No such page.")
+    if legacy(topic["meta"]):
+        raise HTTPException(404, "Only extracted text was saved for this chapter.")
     with pymupdf.open(store.pdf_path(topicId)) as doc:
         png = doc[number - 1].get_pixmap(dpi=130).tobytes("png")
     return Response(png, media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/topics/{topicId}/passages")
+def passages(topicId: str):
+    return get_topic(topicId)["chunks"]

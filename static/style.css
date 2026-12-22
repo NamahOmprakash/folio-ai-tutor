@@ -1,14 +1,6 @@
 @font-face { font-family: "Atkinson"; src: url("/static/fonts/atkinson.woff2") format("woff2"); font-weight: 200 800; }
 
-:root {
-  color-scheme: light dark;
-  --desk: #dfe5f0; --sheet: #ffffff; --ink: #1b2350; --soft: #56608a; --rule: #c3ccdf;
-  --pen: #26357a; --on-pen: #ffffff; --mark: #ffdf3d; --on-mark: #1b2350; --bad: #a3221b;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --desk: #161b36; --sheet: #202749; --ink: #eceffb; --soft: #a9b2d6; --rule: #3a4370;
-          --pen: #b9c5ff; --on-pen: #161b36; --bad: #ffa89f; }
-}
+:root { --desk:#f3f4ee; --sheet:white; --ink:#183731; --soft:#60716c; --rule:#d9dfd8; --pen:#126954; --on-pen:white; --mark:#ffd670; --on-mark:#183731; --bad:#a3221b; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
@@ -25,22 +17,6 @@ h1, h2, p, ul { margin: 0; padding: 0; }
 .plain { border: 1px solid var(--rule); border-radius: 6px; padding: 6px 12px; font-size: 15px; }
 .plain:hover { border-color: var(--pen); }
 
-/* Start */
-.start { min-height: 100%; display: grid; align-items: center; padding: 48px 24px; }
-.start-inner { width: 100%; max-width: 620px; margin: 0 auto; }
-.start h1 { font-size: clamp(34px, 6vw, 52px); line-height: 1.08; font-weight: 750; letter-spacing: -.02em; text-wrap: balance; }
-.lead { font-size: 20px; margin: 18px 0 30px; color: var(--soft); max-width: 34em; }
-.drop { display: flex; flex-direction: column; gap: 2px; background: var(--sheet); border-radius: 4px; padding: 34px 30px;
-        cursor: pointer; border-left: 10px solid var(--mark); color: var(--soft); }
-.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.drop-main { color: var(--ink); font-size: 24px; font-weight: 700; }
-.drop.over, .drop:hover { background: var(--mark); color: var(--on-mark); }
-.drop.over .drop-main, .drop:hover .drop-main { color: var(--on-mark); }
-.drop.busy { pointer-events: none; }
-.status { min-height: 1.6em; margin: 14px 0 6px; }
-.error { color: var(--bad); }
-#saved { margin-top: 36px; }
-#saved h2 { font-size: 20px; margin-bottom: 6px; }
 #library li { display: flex; align-items: baseline; gap: 16px; border-top: 1px solid var(--rule); padding: 12px 0; }
 #library .open { flex: 1; min-width: 0; text-align: left; font-weight: 650; overflow-wrap: anywhere; }
 #library .open:hover { text-decoration: underline; }
@@ -128,3 +104,66 @@ dialog p { margin: 12px 0; max-width: 66ch; }
 }
 @media (max-width: 480px) { .tabs select { display: none; } }
 @media (prefers-reduced-motion: reduce) { .hl { animation: none; } }
+
+/* Library and upload */
+#start { min-height:100dvh; background:radial-gradient(#dadbd055 .9px,transparent 1px) center/19px 19px,#faf9f3; padding-bottom:52px }
+.nav,.logo,.nav button,#sample,.divide { display:flex;align-items:center }
+.nav { padding:19px 5%; gap:26px; border-bottom:1px solid #20362716; background:#faf9f3 }
+.logo { margin-right:auto;gap:10px;font:bold 33px Georgia,serif;letter-spacing:-1.6px;color:#124e40 }
+.logo span { border-left:1px solid #c8cec5;padding-left:15px;margin-left:6px;font:550 16px Atkinson,sans-serif;letter-spacing:0;color:var(--soft) }
+.nav button { font-size:15px;gap:8px;font-weight:550 }
+.nav button:hover,dialog form button:hover {color:var(--pen);text-decoration:underline}
+#help b {border:1.6px solid;border-radius:50%;width:17px;line-height:14px;font-size:13px}
+#saved {border:1px solid #bdcbc2;border-radius:10px;padding:8px 14px;background:#fffefa}
+main { width:min(580px,91%);margin:clamp(24px,5.5vh,72px) auto 0;text-align:center }
+.mascot {display:block;margin:auto;width:clamp(202px,31vh,300px)}
+main h1 {font:bold clamp(33px,6vw,62px)/1.12 Georgia,serif;letter-spacing:-.055em;margin:10px 0 18px}
+em {position:relative;color:var(--pen)}
+em:after {content:"";position:absolute;left:0;right:-4%;bottom:-7px;height:9px;border-top:5px solid #edb649;border-radius:50%;transform:rotate(-4deg)}
+.lead {font-size:19px;line-height:1.45;color:var(--soft);margin-bottom:30px}
+.drop,#sample {background:#fff;box-shadow:0 4px 0 #243f3210,0 8px 25px #41382106;border-radius:19px;cursor:pointer}
+.drop {display:flex;align-items:center;flex-direction:column;border:2px dashed #80aa99;padding:clamp(20px,3.3vh,36px) 12px;color:var(--soft);font-size:15px}
+.drop input { position:absolute;opacity:0;width:1px;height:1px }
+.drop svg {color:var(--pen);margin-bottom:8px}
+.drop strong {font-size:23px;letter-spacing:-.6px;color:var(--ink)}
+.primary {border-radius:11px;box-shadow:0 3px 0 #0b4639;font-size:17px}
+.drop .primary {margin-top:19px;padding:10px 27px}
+.primary span {margin-left:8px;font:21px Arial}
+.drop.over,.drop:hover,#sample:hover {background:#f2fbf5;border-color:var(--pen)}
+.primary:hover,.drop:hover .primary {background:#0b5342}
+.busy {pointer-events:none;opacity:.6}
+.status:not(:empty) {margin-top:16px}
+.error {color:var(--bad)}
+.divide {gap:16px;color:var(--soft);font-size:15px;margin:21px 0}
+.divide:before,.divide:after {content:"";height:1px;background:var(--rule);flex:1}
+#sample {width:100%;text-align:left;border:1px solid var(--rule);border-radius:15px;gap:15px;padding:14px 21px}
+#sample svg {background:#ffe6ad;border-radius:12px}
+#sample small {display:block;color:var(--soft);font-size:15px}
+#sample span:last-child {margin-left:auto;font:26px Arial;color:var(--pen)}
+#guide,#shelf {width:min(510px,94vw);border-radius:18px;padding:26px}
+dialog form {justify-content:space-between;align-items:center;padding:0 0 12px}
+dialog form button,#stats {color:var(--soft);font-size:15px}
+.top {background:#fff;padding-block:15px}
+.brand,.diagram,textarea,.page,.turn figure button {border-radius:12px}
+.page {overflow:hidden;box-shadow:0 3px 12px #132b2514}
+.welcome {margin-top:9vh}
+.welcome:before {content:"";display:block;width:174px;height:90px;background:url(/static/folio.svg) center/contain no-repeat}
+.welcome h2 {font: bold 33px/1.16 Georgia;letter-spacing:-1px;margin:16px 0 24px}
+.welcome li {border:0;margin-bottom:9px}
+.welcome li button {background:#f2f7f2;border-radius:12px;padding:13px 16px;color:var(--pen)}
+.welcome li button:after {content:"↗";float:right}
+.turn figure img {max-height:300px;border-radius:12px}
+.source {border-radius:7px}
+.tools {flex-wrap:wrap}
+.legacy {padding:24px;background:white;white-space:pre-wrap}
+@media(max-width:640px){
+ .nav {padding:14px 4%;gap:14px}
+ .logo {font-size:27px;gap:5px}
+ .logo span,.desktop,#stats {display:none}
+ .logo svg {width:30px}
+ .nav button {font-size:13px;gap:4px}
+ #saved {padding:6px}
+ .lead {font-size:17px;margin-bottom:24px}
+ main h1 {font-size:9.2vw}
+ .welcome {margin-top:3vh}
+}

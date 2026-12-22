@@ -38,7 +38,7 @@ function status(text, bad = false) {
 }
 
 async function showStart(message = '') {
-  running?.abort();
+  $('shelf').close(); running?.abort();
   topic = null; save.set('last', null);
   $('desk').hidden = true; $('start').hidden = false;
   document.title = 'AI Tutor';
@@ -46,7 +46,7 @@ async function showStart(message = '') {
   try {
     const list = await getJSON('/topics');
     $('saved').hidden = !list.length;
-    $('try').hidden = list.length > 0 || !(await fetch('/sample.pdf', { method: 'HEAD' })).ok;
+    $('try').hidden = !(await fetch('/sample.pdf', { method: 'HEAD' })).ok;
     $('library').replaceChildren(...list.map(t => el('li', {},
       el('button', { className: 'open', type: 'button', textContent: title(t), onclick: () => openTopic(t) }),
       el('span', { textContent: `${t.pages} pages` }),
@@ -88,15 +88,25 @@ $('home').onclick = () => showStart();
 /* ---------- Chapter ---------- */
 
 async function openTopic(t) {
+  $('shelf').close();
+  $('stats').textContent = t.pages + ' pages · ' + t.chunks + ' chunks';
+  $('q').value = '';
   topic = t; save.set('last', t.topicId);
   turns = save.get('chat-' + t.topicId) || [];
   $('start').hidden = true; $('desk').hidden = false;
   $('name').textContent = title(t); document.title = `${title(t)}, AI Tutor`;
   setView('chat'); selectTab('pages');
 
-  $('pages').replaceChildren(...Array.from({ length: t.pages }, (_, i) =>
+  $('pages').replaceChildren(...Array.from({ length: t.textOnly ? 0 : t.pages }, (_, i) =>
     el('div', { className: 'page', id: `page-${i + 1}`, style: `aspect-ratio: ${t.pageRatio}` },
       el('img', { loading: 'lazy', src: `/topics/${t.topicId}/pages/${i + 1}`, alt: `Page ${i + 1}` }))));
+  if (t.textOnly) {
+    $('pages').replaceChildren();
+    getJSON('/topics/' + t.topicId + '/passages').then(chunks => {
+      if (topic === t) $('pages').replaceChildren(...chunks.map(c =>
+        el('p', {className:'legacy', id:'chunk-' + c.id, textContent:'Page ' + c.pages.join(', ') + '\n' + c.text})));
+    }).catch(e => { if (topic === t) showStart(e.message); });
+  }
   $('pages').scrollTop = 0;
   $('sections').hidden = !t.sections.length;
   $('sections').replaceChildren(el('option', { value: '', textContent: 'Go to section' }),
@@ -151,6 +161,11 @@ function highlight(source, button) {
   document.querySelectorAll('.hl').forEach(n => n.remove());
   document.querySelectorAll('.source').forEach(n => n.setAttribute('aria-pressed', n === button));
   selectTab('pages');
+  if (topic.textOnly) {
+    const passage = $('chunk-' + source.chunk);
+    if (passage) goTo(passage);
+    return;
+  }
   let first = null;
   const boxes = [...new Set(source.boxes.map(String))].map(b => b.split(',').map(Number));
   for (const [page, x0, y0, x1, y1] of boxes) {
@@ -177,9 +192,10 @@ function drawLog() {
   if (!turns.length) {
     const ideas = topic.sections.filter(s => /^\d+\.\d+\s/.test(s.title)).slice(0, 5)
       .map(s => `Explain ${s.title.replace(/^[\d.]+\s*/, '').toLowerCase()}`);
+    if (!ideas.length) ideas.push(...topic.practice.slice(0, 4).map(p => p.text));
     $('log').append(el('div', { className: 'turn welcome' },
       el('h2', { textContent: 'What would you like to understand?' }),
-      ideas.length && el('ul', {}, ...ideas.map(q => el('li', {}, el('button', { type: 'button', textContent: q, onclick: () => ask(q) }))))));
+      ideas.length ? el('ul', {}, ...ideas.map(q => el('li', {}, el('button', { type: 'button', textContent: q, onclick: () => ask(q) })))) : el("p", {textContent:"Type a question below to search this chapter."})));
   }
   turns.forEach((t, i) => $('log').append(drawTurn(t, i === turns.length - 1)));
   $('scroll').scrollTop = $('scroll').scrollHeight;
@@ -196,7 +212,7 @@ function drawTurn(t, last) {
     const groups = new Map();  // passages from the same page and section share one button
     for (const s of a.sources) {
       const label = `Page ${s.pages.join(' and ')}, ${s.section.replace(/^[\d.]+\s*/, '')}`;
-      groups.set(label, { label, boxes: [...(groups.get(label)?.boxes ?? []), ...s.boxes] });
+      groups.set(label, { label, chunk:s.chunk, boxes: [...(groups.get(label)?.boxes ?? []), ...s.boxes] });
     }
     node.append(el('div', { className: 'sources' }, ...[...groups.values()].map(s => {
       const b = el('button', { className: 'source', type: 'button', 'aria-pressed': 'false',
@@ -228,7 +244,8 @@ const previousQuestion = () => turns.findLast(t => t.a.grounded && !/^Explain it
 
 async function ask(question) {
   question = question.trim();
-  if (!question || running) return;
+  if (!question || running || !topic) return;
+  $('log').querySelectorAll('.tools button').forEach(button => button.disabled = true);
   setView('chat');
   const here = topic, control = running = new AbortController();
   $('q').value = ''; grow(); $('send').textContent = 'Stop';
@@ -267,7 +284,9 @@ async function ask(question) {
         onclick: () => { node.remove(); ask(question); } })));
     }
   } finally {
-    if (running === control) { running = null; $('send').textContent = 'Ask'; }
+    if (running === control) {
+      $('log').querySelectorAll('.tools button').forEach(button => button.disabled = false);
+      running = null; $('send').textContent = 'Ask'; }
     if (wide.matches && topic) $('q').focus({ preventScroll: true });
   }
 }

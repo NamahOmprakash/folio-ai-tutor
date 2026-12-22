@@ -1,4 +1,6 @@
-# AI Tutor: ask a chapter questions, get grounded answers with diagrams
+# Folio AI Tutor
+
+[Watch the narrated walkthrough (2 min 56 s)](Folio-demo.mp4)
 
 Upload a chapter PDF and chat with it. Each answer is written only from the chapter, shows at most one matching
 diagram, and highlights the passage it came from on the real page. Everything runs locally with free models.
@@ -17,14 +19,14 @@ python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ollama pull nomic-embed-text       # embeddings, 274 MB
-ollama pull gemma3:4b              # answers, 3.3 GB
+ollama pull llama3.2:3b            # answers, about 2 GB
 python -m uvicorn app.main:app     # then open http://127.0.0.1:8000
 ```
 
-To use another chat model: `CHAT_MODEL=llama3.2:3b ./start.command`.
+Run `CHAT_MODEL=llama3.2:3b ./start.command` to reproduce the evaluation model on macOS.
 
 The textbook PDF is not in this repo because its pages are marked "not to be republished". Put your copy at
-`sample/Sound.pdf` to get the "Use the sample chapter" button and to run the tests.
+`sample/Sound.pdf` to enable the sample button, textbook extraction test and evaluation scripts. The other tests use a generated PDF when it is absent.
 
 ## RAG pipeline
 
@@ -49,7 +51,7 @@ The textbook PDF is not in this repo because its pages are marked "not to be rep
    standard refusal, with no image and no sources.
 
 Why two refusal steps? Similarity alone can't separate everything: "Who invented the telephone?" scores 0.68 while the
-valid question "What is pitch?" scores 0.67. The threshold catches clearly unrelated questions; the model catches the rest.
+valid question "What is pitch?" scores 0.67. The threshold catches clearly unrelated questions; the evidence checks and model handle closer matches.
 
 ## Image retrieval logic
 
@@ -112,10 +114,38 @@ Interactive docs: http://127.0.0.1:8000/docs
 
 ```bash
 curl -F file=@sample/Sound.pdf http://127.0.0.1:8000/upload
+curl http://127.0.0.1:8000/images/PASTE_ID
 curl -H 'Content-Type: application/json' -d '{"topicId":"PASTE_ID","question":"What is an echo?"}' http://127.0.0.1:8000/chat
 ```
 
+## Storage and validation
+
+Run on localhost for one user. Anyone who can reach the server can list, read and delete chapters.
+New uploads store the original PDF and vectors locally. Matching SHA-256 digests reopen a completed index,
+so repeated uploads preserve the chat in this browser. Concurrent uploads use independent temporary folders.
+Older indexes without a saved PDF open in text mode. Re-upload the original to enable highlights.
+
+The server filters common prompt override requests before retrieval. For possessive names and attribution
+questions it checks for supporting terms in the retrieved text. It buffers model output before display,
+removes repeated sentences and drops sentences with less than 45% content-term overlap with the passages.
+This heuristic can reject valid paraphrases or accept a wrong claim using familiar words.
+The stream endpoint returns checked text followed by the final JSON record. Model errors after the stream
+starts use an error record. The regular chat endpoint returns HTTP 503.
+
 ## Evaluation
+
+The current local runs used Llama 3.2 3B and nomic-embed-text on the supplied Sound PDF.
+
+| Run | Expected words | Correct refusals | Answer or refuse | Image or none |
+|---|---|---|---|---|
+| Before evidence checks | 20/20 | 8/10 | 28/30 | 30/30 |
+| With evidence checks | 20/20 | 10/10 | 30/30 | 30/30 |
+
+The earlier run answered questions about Newton's third law and the inventor of the telephone without
+support. The second run blocked both before generation. These are tuning results. A question about a
+sitar or drum has an empty keyword list and passed even when the answer described only strings.
+The following historical experiments come from the earlier project notes.
+
 
 ```bash
 python -m pytest                                              # API and edge cases, no Ollama needed
